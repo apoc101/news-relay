@@ -1,0 +1,26 @@
+name: Probe
+
+# Manual diagnostic: which request forms GlobeNewswire answers from this runner.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          U="https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire%20-%20News%20about%20Public%20Companies"
+          echo "runner ip: $(curl -s --max-time 10 https://api.ipify.org || true)"
+          t() { printf '%s -> ' "$1"; shift; curl -s -o /tmp/o --max-time 30 -w '%{http_code} %{size_download}\n' "$@" || true; head -c 150 /tmp/o | tr '\n' ' '; echo; }
+          t "feed-reader UA" -A "Stock-Crawler/1.0 (research feed reader)" -H "Accept: application/rss+xml, application/xml, text/xml" "$U"
+          t "curl default" "$U"
+          t "curl default http1.1" --http1.1 "$U"
+          t "feedparser UA" -A "feedparser/6.0.11 +https://github.com/kurtmckee/feedparser/" "$U"
+          t "exchange feed" "https://www.globenewswire.com/RssFeed/exchange/NASDAQ"
+          t "country feed" "https://www.globenewswire.com/RssFeed/country/United%20States/feedTitle/GlobeNewswire%20-%20News%20from%20United%20States"
+          sleep 20
+          t "curl default again" "$U"
