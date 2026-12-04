@@ -9,9 +9,12 @@ jobs:
     steps:
       - name: Fetch
         run: |
+          set +e
           mkdir out
           UA="Stock-Crawler/1.0 (research feed reader)"
-          p(){ echo "== $2"; curl -sS -m 30 -A "$UA" -o "out/$1" -w "%{http_code} %{content_type} %{size_download}\n" "$2" || true; head -c 1500 "out/$1" 2>/dev/null; echo; echo; }
+          p(){ echo "== $2"; curl -gsSL -m 30 -A "$UA" -o "out/$1" -w "%{http_code} %{content_type} %{size_download}\n" "$2" || true; head -c 1500 "out/$1" 2>/dev/null; echo; echo; }
+          p war.xml 'https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=10'
+          p warpage.html 'https://www.war.gov/News/Contracts/'
           p dod.xml 'https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=10'
           p dodpage.html 'https://www.defense.gov/News/Contracts/'
           p fdapr.xml 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml'
