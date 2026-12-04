@@ -10,9 +10,9 @@ name: News relay
 # on `main`, untouched. GitHub can start scheduled
 # runs a few minutes late when it is busy.
 on:
-  schedule:
-    - cron: "*/5 * * * 1-5" # every 5 minutes on weekdays (UTC)
-    - cron: "7 * * * 0,6"   # hourly at weekends
+  # Schedule switched off 2026-12-04: GlobeNewswire answers most GitHub runner addresses with
+  # 403 Access Denied (4 of 5 runs), whatever the request looks like. Manual runs only until
+  # a fetcher on an unblocked network replaces this.
   workflow_dispatch:
 
 concurrency:
