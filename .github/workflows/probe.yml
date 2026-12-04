@@ -10,19 +10,17 @@ jobs:
       - name: Fetch
         run: |
           set +e
-          mkdir out
           UA="Stock-Crawler/1.0 (research feed reader)"
-          p(){ echo "== $2"; curl -gsSL -m 30 -A "$UA" -o "out/$1" -w "%{http_code} %{content_type} %{size_download}\n" "$2" || true; head -c ${3:-25000} "out/$1" 2>/dev/null; echo; echo; }
-          p war.xml 'https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=10'
-          p warpage.html 'https://www.war.gov/News/Contracts/'
-          L=$(grep -o '<link>[^<]*Contract/Article[^<]*' out/war.xml | head -1 | sed 's/<link>//'); p art.html "$L" 400
-          python3 -c "import re,html;s=open('out/art.html',errors='ignore').read();i=s.find('is awarded');i=max(0,s.rfind('<p',0,i)-200);print(re.sub(r'<[^>]+>',' ',html.unescape(s[i:i+6000])))"
-          L2=$(grep -o '<link>[^<]*Contract/Article[^<]*' out/war.xml | head -1 | sed 's/<link>//; s/www.war.gov/www.defense.gov/'); p art2.html "$L2" 300
-          p fdapr.xml 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml'
-          p fdaadc.html 'https://www.fda.gov/advisory-committees/advisory-committee-calendar' 0
-          python3 -c "import re,html;s=open('out/fdaadc.html',errors='ignore').read();i=s.find('<main');print(re.sub(r'\\s+',' ',s[i:i+25000]))"
-          p ofda.json 'https://api.fda.gov/drug/drugsfda.json?search=submissions.submission_status_date:[20261101+TO+20261204]+AND+submissions.submission_type:ORIG&limit=3'
-          p ctg.json 'https://clinicaltrials.gov/api/v2/studies?pageSize=2&filter.advanced=AREA%5BLastUpdatePostDate%5DRANGE%5B2026-12-02,MAX%5D+AND+AREA%5BLeadSponsorClass%5DINDUSTRY&fields=NCTId,BriefTitle,OverallStatus,LeadSponsorName,Phase,PrimaryCompletionDate,CompletionDate,ResultsFirstPostDate,WhyStopped,LastUpdatePostDate&countTotal=true'
-          p fr.json 'https://www.federalregister.gov/api/v1/documents.json?per_page=3&conditions%5Bagencies%5D%5B%5D=food-and-drug-administration&conditions%5Bterm%5D=advisory+committee+notice+of+meeting&order=newest'
-      - uses: actions/upload-artifact@v4
-        with: { name: probe, path: out }
+          echo "== adcomm links"; curl -gsSL -m 30 -A "$UA" https://www.fda.gov/advisory-committees/advisory-committee-calendar -o adc.html; grep -oiE '"[^"]*(datatable|json|ajax|view_)[^"]*"' adc.html | sort -u | head -40
+          echo "== openfda"; curl -gsSL -m 30 -A "$UA" 'https://api.fda.gov/drug/drugsfda.json?search=submissions.submission_status_date:[20261120+TO+20261204]+AND+submissions.submission_type:ORIG&limit=5' -o ofda.json
+          python3 -c "
+          import json
+          d=json.load(open('ofda.json')); print(d['meta'])
+          for r in d['results']:
+            print(r.get('sponsor_name'),r.get('application_number'),[p.get('brand_name') for p in r.get('products',[])][:2])
+            for s in r['submissions']:
+              if s.get('submission_status_date','')>='20261120': print('   ',{k:s.get(k) for k in ('submission_type','submission_number','submission_status','submission_status_date','submission_class_code','submission_class_code_description','review_priority')})
+          "
+          echo "== ctgov terminated"; curl -gsSL -m 30 -A "$UA" 'https://clinicaltrials.gov/api/v2/studies?pageSize=5&filter.advanced=AREA%5BLastUpdatePostDate%5DRANGE%5B2026-12-01,MAX%5D+AND+AREA%5BLeadSponsorClass%5DINDUSTRY+AND+AREA%5BOverallStatus%5D(TERMINATED+OR+SUSPENDED)&fields=NCTId,BriefTitle,OverallStatus,LeadSponsorName,Phase,PrimaryCompletionDate,CompletionDate,ResultsFirstPostDate,WhyStopped,LastUpdatePostDate,StatusVerifiedDate&countTotal=true' | head -c 4000; echo
+          echo "== ctgov results"; curl -gsSL -m 30 -A "$UA" 'https://clinicaltrials.gov/api/v2/studies?pageSize=3&filter.advanced=AREA%5BResultsFirstPostDate%5DRANGE%5B2026-12-01,MAX%5D+AND+AREA%5BLeadSponsorClass%5DINDUSTRY&fields=NCTId,BriefTitle,OverallStatus,LeadSponsorName,Phase,ResultsFirstPostDate&countTotal=true' | head -c 2500; echo
+          echo "== FR adcomm"; curl -gsSL -m 30 -A "$UA" 'https://www.federalregister.gov/api/v1/documents.json?per_page=4&order=newest&conditions%5Bagencies%5D%5B%5D=food-and-drug-administration&conditions%5Btype%5D%5B%5D=NOTICE&conditions%5Bterm%5D=%22Notice+of+Meeting%22+%22Advisory+Committee%22&fields%5B%5D=title&fields%5B%5D=publication_date&fields%5B%5D=abstract&fields%5B%5D=html_url&fields%5B%5D=dates&fields%5B%5D=raw_text_url&fields%5B%5D=document_number' | head -c 7000; echo
