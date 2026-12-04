@@ -12,13 +12,15 @@ jobs:
           set +e
           mkdir out
           UA="Stock-Crawler/1.0 (research feed reader)"
-          p(){ echo "== $2"; curl -gsSL -m 30 -A "$UA" -o "out/$1" -w "%{http_code} %{content_type} %{size_download}\n" "$2" || true; head -c 1500 "out/$1" 2>/dev/null; echo; echo; }
+          p(){ echo "== $2"; curl -gsSL -m 30 -A "$UA" -o "out/$1" -w "%{http_code} %{content_type} %{size_download}\n" "$2" || true; head -c ${3:-25000} "out/$1" 2>/dev/null; echo; echo; }
           p war.xml 'https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=10'
           p warpage.html 'https://www.war.gov/News/Contracts/'
-          p dod.xml 'https://www.defense.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=10'
-          p dodpage.html 'https://www.defense.gov/News/Contracts/'
+          L=$(grep -o '<link>[^<]*Contract/Article[^<]*' out/war.xml | head -1 | sed 's/<link>//'); p art.html "$L" 400
+          python3 -c "import re,html;s=open('out/art.html',errors='ignore').read();i=s.find('is awarded');i=max(0,s.rfind('<p',0,i)-200);print(re.sub(r'<[^>]+>',' ',html.unescape(s[i:i+6000])))"
+          L2=$(grep -o '<link>[^<]*Contract/Article[^<]*' out/war.xml | head -1 | sed 's/<link>//; s/www.war.gov/www.defense.gov/'); p art2.html "$L2" 300
           p fdapr.xml 'https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml'
-          p fdaadc.html 'https://www.fda.gov/advisory-committees/advisory-committee-calendar'
+          p fdaadc.html 'https://www.fda.gov/advisory-committees/advisory-committee-calendar' 0
+          python3 -c "import re,html;s=open('out/fdaadc.html',errors='ignore').read();i=s.find('<main');print(re.sub(r'\\s+',' ',s[i:i+25000]))"
           p ofda.json 'https://api.fda.gov/drug/drugsfda.json?search=submissions.submission_status_date:[20261101+TO+20261204]+AND+submissions.submission_type:ORIG&limit=3'
           p ctg.json 'https://clinicaltrials.gov/api/v2/studies?pageSize=2&filter.advanced=AREA%5BLastUpdatePostDate%5DRANGE%5B2026-12-02,MAX%5D+AND+AREA%5BLeadSponsorClass%5DINDUSTRY&fields=NCTId,BriefTitle,OverallStatus,LeadSponsorName,Phase,PrimaryCompletionDate,CompletionDate,ResultsFirstPostDate,WhyStopped,LastUpdatePostDate&countTotal=true'
           p fr.json 'https://www.federalregister.gov/api/v1/documents.json?per_page=3&conditions%5Bagencies%5D%5B%5D=food-and-drug-administration&conditions%5Bterm%5D=advisory+committee+notice+of+meeting&order=newest'
