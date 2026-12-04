@@ -1,6 +1,6 @@
 name: Probe
 
-# Manual diagnostic: which sources that republish wire releases answer from a GitHub runner.
+# Manual diagnostic: what StockTitan's feed holds, fetched once.
 on:
   workflow_dispatch:
 
@@ -14,13 +14,12 @@ jobs:
     steps:
       - run: |
           UA="Stock-Crawler/1.0 (research feed reader)"
-          t() { printf '\n== %s\n' "$1"; curl -sL -o /tmp/o --max-time 30 -A "$UA" -H "Accept: application/rss+xml, application/xml, text/xml, */*" -w 'http %{http_code}, %{size_download} bytes, type %{content_type}\n' "$1" || true; echo "items: $(grep -o '<item[ >]' /tmp/o | wc -l)  globenewswire mentions: $(grep -oi 'globe newswire\|globenewswire' /tmp/o | wc -l)"; head -c 300 /tmp/o | tr '\n' ' '; echo; grep -o '<pubDate>[^<]*' /tmp/o | sed -n '1p;$p'; }
-          t "https://www.stocktitan.net/rss"
-          t "https://www.stocktitan.net/rss/news"
-          t "https://www.stocktitan.net/news/rss"
-          t "https://www.streetinsider.com/freefeed.php?ticker=POLA"
-          t "https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire%20-%20News%20about%20Public%20Companies"
-          t "https://www.nasdaq.com/feed/rssoutbound?category=Press%20Releases"
-          t "https://feeds.finance.yahoo.com/rss/2.0/headline?s=POLA&region=US&lang=en-US"
-          t "https://www.accessnewswire.com/rss"
-          t "https://www.accessnewswire.com/newsroom/rss"
+          for u in "https://www.stocktitan.net/rss" ; do
+            curl -sL --compressed -o /tmp/o --max-time 30 -A "$UA" -D /tmp/h -w 'http %{http_code}, %{size_download} bytes\n' "$u" || true
+            grep -i -E "^(cache-control|server|cf-|x-|content-type|retry)" /tmp/h || true
+            echo "items: $(grep -o '<item[ >]' /tmp/o | wc -l)"
+            head -c 6000 /tmp/o
+            echo; echo ----; grep -o '<pubDate>[^<]*' /tmp/o | sed -n '1p;$p'
+            echo "globenewswire mentions: $(grep -oi 'globe newswire\|globenewswire' /tmp/o | wc -l)"
+            grep -o '<title>[^<]*' /tmp/o | head -60
+          done
