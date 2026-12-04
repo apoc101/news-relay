@@ -1,18 +1,20 @@
 name: News relay
 
 # Lives in the small PUBLIC relay repository (see relay/README.md in apoc101/Stock-Crawler).
-# GlobeNewswire refuses Cloudflare's servers (HTTP 403), so its public press-release feed is
-# fetched here and committed as globenewswire.xml on the `data` branch. The crawler's Worker
-# reads the raw file.
+# Keeps copies of feeds on the `data` branch for the crawler's Worker to fall back on when a
+# source refuses Cloudflare's servers:
+#   stocktitan.xml   StockTitan's latest 100 releases (it asks for at most one request a minute)
+#   tradehalts.xml   Nasdaq's trade halt feed (it asks for at most one request a minute)
+# GlobeNewswire is not here: it refuses most GitHub runner addresses too (HTTP 403).
 #
 # Public repository, so Actions minutes are free and unlimited. Each run replaces the `data`
 # branch with a single commit (force push), so the repository never grows; this workflow stays
-# on `main`, untouched. GitHub can start scheduled
-# runs a few minutes late when it is busy.
+# on `main`. GitHub can start scheduled runs late, or skip some, when it is busy.
 on:
-  # Schedule switched off 2026-12-04: GlobeNewswire answers most GitHub runner addresses with
-  # 403 Access Denied (4 of 5 runs), whatever the request looks like. Manual runs only until
-  # a fetcher on an unblocked network replaces this.
+  schedule:
+    - cron: "*/5 * * * 1-5" # every 5 minutes on weekdays (UTC)
+    - cron: "2-59/5 0 * * 6" # Friday's after-hours session runs past midnight UTC
+    - cron: "7 * * * 0,6"   # hourly at weekends
   workflow_dispatch:
 
 concurrency:
@@ -27,30 +29,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Fetch GlobeNewswire and commit it
+      - name: Fetch the feeds and commit them
         env:
-          FEED_URL: "https://www.globenewswire.com/RssFeed/orgclass/1/feedTitle/GlobeNewswire%20-%20News%20about%20Public%20Companies"
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           work="$RUNNER_TEMP/relay"
           mkdir -p "$work"
-          curl -sS --fail --max-time 60 -A "Stock-Crawler/1.0 (research feed reader)" \
-            -H "Accept: application/rss+xml, application/xml, text/xml" -o "$RUNNER_TEMP/feed.xml" "$FEED_URL"
-          items="$(grep -o '<item[ >]' "$RUNNER_TEMP/feed.xml" | wc -l)"
-          if [ "$items" -lt 1 ]; then
-            echo "::error::GlobeNewswire did not return a feed. It began: $(head -c 200 "$RUNNER_TEMP/feed.xml" | tr '\r\n' '  ')"
+          ok=0
+          # name, URL: a copy is kept only if it is an RSS feed; otherwise the last copy stays.
+          fetch() {
+            name="$1"; url="$2"
+            if curl -sS --fail --compressed --max-time 40 -A "Stock-Crawler/1.0 (research feed reader)" \
+                 -H "Accept: application/rss+xml, application/xml, text/xml" -o "$RUNNER_TEMP/$name" "$url" \
+               && grep -q '<rss[ >]' "$RUNNER_TEMP/$name"; then
+              { echo "<!-- fetched $(date -u +%Y-%m-%dT%H:%M:%SZ) -->"; cat "$RUNNER_TEMP/$name"; } > "$work/$name"
+              echo "$name: $(grep -o '<item[ >]' "$RUNNER_TEMP/$name" | wc -l) items"
+              ok=$((ok + 1))
+            else
+              echo "::warning::$name: fetch failed; it began: $(head -c 160 "$RUNNER_TEMP/$name" 2>/dev/null | tr '\r\n' '  ')"
+              curl -sS --fail --max-time 20 -o "$work/$name" "https://raw.githubusercontent.com/${REPO}/data/$name" || rm -f "$work/$name"
+            fi
+          }
+          fetch stocktitan.xml "https://www.stocktitan.net/rss"
+          fetch tradehalts.xml "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts"
+          if [ "$ok" -eq 0 ]; then
+            echo "::error::No feed could be fetched."
             exit 1
           fi
-          # Item count and oldest item, so a feed too short for the gap between runs shows up here.
-          oldest="$(grep -o '<pubDate>[^<]*' "$RUNNER_TEMP/feed.xml" | tail -1 | sed 's/<pubDate>//')"
-          echo "Fetched ${items} releases; oldest: ${oldest}"
-          { echo "<!-- fetched $(date -u +%Y-%m-%dT%H:%M:%SZ) -->"; cat "$RUNNER_TEMP/feed.xml"; } > "$work/globenewswire.xml"
           cd "$work"
           git init -q -b data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "GlobeNewswire feed $(date -u +%Y-%m-%dT%H:%MZ)"
+          git commit -q -m "Feeds $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data:data

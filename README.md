@@ -1,9 +1,10 @@
 # news-relay
 
-Public relay for the Stock-Crawler. Some press-release wires refuse Cloudflare's servers, so
-GitHub Actions fetches their public RSS feeds here and force-pushes them to the `data` branch:
+Public relay for the Stock-Crawler. Some sources refuse Cloudflare's servers some of the time,
+so GitHub Actions keeps copies of their public feeds on the `data` branch every 5 minutes:
 
-- `data/globenewswire.xml`: GlobeNewswire, public companies (every 5 minutes on weekdays, hourly at weekends)
+- `stocktitan.xml`: StockTitan's latest 100 press releases
+- `tradehalts.xml`: Nasdaq's trade halt feed
 
-The crawler reads `https://raw.githubusercontent.com/apoc101/news-relay/data/globenewswire.xml`.
-Nothing private lives here. Actions minutes are free on public repositories.
+The crawler falls back to these copies when its own request is refused. Nothing private lives
+here. Actions minutes are free on public repositories.
