@@ -5,14 +5,18 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       - run: |
-          set -x
-          curl -sS --max-time 60 -o usa.txt "ftp://ftp3.interactivebrokers.com/usa.txt" --user "shortstock:" || true
-          ls -l usa.txt; wc -l usa.txt
-          head -5 usa.txt; echo ...; tail -3 usa.txt
+          getent ahosts ftp3.interactivebrokers.com | head -4
+          timeout 15 bash -c 'exec 3<>/dev/tcp/ftp3.interactivebrokers.com/21; head -c 200 <&3' || echo "port 21 no banner"
+          for v in "-4" "-4 --ftp-pasv" "-4 --ftp-port -" ; do
+            echo "== curl $v"
+            curl -sS $v --max-time 90 --connect-timeout 30 -o usa.txt "ftp://shortstock:@ftp3.interactivebrokers.com/usa.txt" && break
+          done
+          ls -l usa.txt || exit 0
+          wc -l usa.txt; head -4 usa.txt; echo ...; tail -2 usa.txt
           grep -E '^(AAPL|GME|BNAI|TSLA|AMC)\|' usa.txt
           awk -F'|' 'NR>2{n++; if($8=="0")z++; if($7+0>=50)f++} END{print n" rows, "z" zero, "f" fee>=50"}' usa.txt
-          gzip -c usa.txt | wc -c
-          cut -d'|' -f1,7,8 usa.txt | grep -c .
+          echo "gz bytes: $(gzip -c usa.txt | wc -c)"
+          cut -d'|' -f1,6,7,8 usa.txt | tail -n +3 | gzip | wc -c
