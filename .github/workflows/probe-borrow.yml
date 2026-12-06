@@ -5,18 +5,21 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 5
     steps:
       - run: |
-          getent ahosts ftp3.interactivebrokers.com | head -4
-          timeout 15 bash -c 'exec 3<>/dev/tcp/ftp3.interactivebrokers.com/21; head -c 200 <&3' || echo "port 21 no banner"
-          for v in "-4" "-4 --ftp-pasv" "-4 --ftp-port -" ; do
-            echo "== curl $v"
-            curl -sS $v --max-time 90 --connect-timeout 30 -o usa.txt "ftp://shortstock:@ftp3.interactivebrokers.com/usa.txt" && break
-          done
-          ls -l usa.txt || exit 0
-          wc -l usa.txt; head -4 usa.txt; echo ...; tail -2 usa.txt
-          grep -E '^(AAPL|GME|BNAI|TSLA|AMC)\|' usa.txt
-          awk -F'|' 'NR>2{n++; if($8=="0")z++; if($7+0>=50)f++} END{print n" rows, "z" zero, "f" fee>=50"}' usa.txt
-          echo "gz bytes: $(gzip -c usa.txt | wc -c)"
-          cut -d'|' -f1,6,7,8 usa.txt | tail -n +3 | gzip | wc -c
+          python3 - <<'P'
+          import ftplib, io, time
+          for host in ("ftp2.interactivebrokers.com", "ftp3.interactivebrokers.com"):
+              t = time.time()
+              try:
+                  ftp = ftplib.FTP(host, timeout=40); print(host, "banner", ftp.getwelcome()[:80])
+                  ftp.login("shortstock", ""); b = io.BytesIO(); ftp.retrbinary("RETR usa.txt", b.write); ftp.quit()
+                  lines = b.getvalue().decode("latin-1").splitlines()
+                  print(host, "OK", len(lines), "lines", len(b.getvalue()), "bytes", round(time.time()-t,1), "s")
+                  print("\n".join(lines[:4])); print("..."); print("\n".join(lines[-2:]))
+                  print("\n".join(l for l in lines if l.split("|")[0] in ("AAPL","GME","BNAI","TSLA","AMC")))
+                  break
+              except Exception as e:
+                  print(host, "failed after", round(time.time()-t,1), "s:", repr(e))
+          P
