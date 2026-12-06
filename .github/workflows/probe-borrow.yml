@@ -1,0 +1,18 @@
+name: Probe IBKR borrow file
+on:
+  push:
+    branches: [probe-ibkr-borrow]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          set -x
+          curl -sS --max-time 60 -o usa.txt "ftp://ftp3.interactivebrokers.com/usa.txt" --user "shortstock:" || true
+          ls -l usa.txt; wc -l usa.txt
+          head -5 usa.txt; echo ...; tail -3 usa.txt
+          grep -E '^(AAPL|GME|BNAI|TSLA|AMC)\|' usa.txt
+          awk -F'|' 'NR>2{n++; if($8=="0")z++; if($7+0>=50)f++} END{print n" rows, "z" zero, "f" fee>=50"}' usa.txt
+          gzip -c usa.txt | wc -c
+          cut -d'|' -f1,7,8 usa.txt | grep -c .
