@@ -5,6 +5,7 @@ name: News relay
 # source refuses Cloudflare's servers:
 #   stocktitan.xml   StockTitan's latest 100 releases (it asks for at most one request a minute)
 #   tradehalts.xml   Nasdaq's trade halt feed (it asks for at most one request a minute)
+#   borrow.txt, borrow-changes.txt   IBKR's shortable-stocks file (scripts/borrow.py), every 15 minutes
 # GlobeNewswire is not here: it refuses most GitHub runner addresses too (HTTP 403).
 #
 # Public repository, so Actions minutes are free and unlimited. Each run replaces the `data`
@@ -27,8 +28,11 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
       - name: Fetch the feeds and commit them
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -54,6 +58,17 @@ jobs:
           }
           fetch stocktitan.xml "https://www.stocktitan.net/rss"
           fetch tradehalts.xml "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts"
+          # IBKR's shortable-stocks file (borrow fees and shares available), which it refreshes
+          # about every 15 minutes: read on the first run of each quarter hour, and at weekends
+          # on every (hourly) run. The last copies always carry over, read from the data branch
+          # itself (not raw.githubusercontent.com, which can serve a cached older copy).
+          git -c init.defaultBranch=data init -q "$RUNNER_TEMP/prev"
+          if git -C "$RUNNER_TEMP/prev" fetch -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data 2>/dev/null; then
+            for f in borrow.txt borrow-changes.txt; do git -C "$RUNNER_TEMP/prev" show "FETCH_HEAD:$f" > "$work/$f" 2>/dev/null || rm -f "$work/$f"; done
+          fi
+          if [ $(( 10#$(date -u +%M) % 15 )) -lt 5 ] || [ "$(date -u +%u)" -ge 6 ] || [ ! -f "$work/borrow.txt" ]; then
+            if timeout 120 python3 scripts/borrow.py "$work"; then ok=$((ok + 1)); else echo "::warning::IBKR borrow file not refreshed; the last copy stays"; fi
+          fi
           if [ "$ok" -eq 0 ]; then
             echo "::error::No feed could be fetched."
             exit 1
