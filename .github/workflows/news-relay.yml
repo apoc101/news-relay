@@ -8,50 +8,36 @@ name: News relay
 #   borrow.txt, borrow-changes.txt   IBKR's shortable-stocks file (scripts/borrow.py), every run
 # GlobeNewswire is not here: it refuses most GitHub runner addresses too (HTTP 403).
 #
-# Public repository, so Actions minutes are free and unlimited. Each run replaces the `data`
-# branch with a single commit (force push), so the repository never grows; this workflow stays
-# on `main`. GitHub starts scheduled runs late and skips most of them, so a run keeps fetching
-# for about 50 minutes and then starts the next run itself (see the loop below).
+# Each run replaces the `data` branch with a single commit (force push), so the repository
+# never grows; this workflow stays on `main`. Runs are kept short and few: GitHub bills every
+# run as at least one minute, and the account's usage page lists this repository's minutes with
+# the private ones. GitHub can start scheduled runs late or skip them.
 on:
   schedule:
-    - cron: "7,37 * * * *" # only restarts the chain if it has stopped; it stops in seconds when a run is in progress
+    # Each run is one short fetch, billed as one minute. Hourly while US markets trade
+    # (pre-market to after-hours, 08:00 to 01:00 UTC on weekdays), every four hours otherwise.
+    - cron: "7 8-23 * * 1-5"
+    - cron: "7 0 * * 2-6"
+    - cron: "7 3 * * 1-5"
+    - cron: "7 */4 * * 0,6"
   workflow_dispatch:
-    inputs:
-      chain:
-        description: "Started by the previous run (leave off when starting by hand)"
-        type: boolean
-        default: false
+
+concurrency:
+  group: news-relay
+  cancel-in-progress: false
 
 permissions:
   contents: write
-  actions: write # the last step starts the next run
 
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 4
     steps:
-      - name: Stop here if the relay is already running
-        id: guard
-        if: ${{ inputs.chain != true }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # A scheduled or hand-started run only matters when the chain has stopped.
-          others=0
-          for status in in_progress queued; do
-            n=$(gh api "repos/${{ github.repository }}/actions/workflows/news-relay.yml/runs?status=$status&per_page=20" \
-                  --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length') || n=0
-            others=$((others + n))
-          done
-          echo "other runs: $others"
-          if [ "$others" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
-        if: ${{ steps.guard.outputs.skip != 'true' }}
         with:
           sparse-checkout: scripts
       - name: Fetch the feeds and commit them
-        if: ${{ steps.guard.outputs.skip != 'true' }}
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -100,28 +86,7 @@ jobs:
             git commit -q -m "Feeds $(date -u +%Y-%m-%dT%H:%MZ)"
             git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data:data )
           }
-          # GitHub starts the schedule above late and skips most of it (three starts in 17 hours
-          # on Mon 7 Dec 2026), so one run keeps going instead: a round every 5 minutes in US
-          # trading hours (15 minutes otherwise) for about 50 minutes, then the last step starts
-          # the next run. The schedule only restarts the chain if it ever breaks.
-          end=$(( $(date +%s) + 3000 ))
-          good=0
-          while :; do
-            if once; then good=$((good + 1)); fi
-            dow=$(TZ=America/New_York date +%u); hour=$(TZ=America/New_York date +%-H)
-            if [ "$dow" -le 5 ] && [ "$hour" -ge 4 ] && [ "$hour" -lt 20 ]; then gap=300; else gap=900; fi
-            if [ $(( $(date +%s) + gap )) -gt "$end" ]; then break; fi
-            sleep "$gap"
-          done
-          if [ "$good" -eq 0 ]; then
-            echo "::error::No feed could be fetched in this run."
+          if ! once; then
+            echo "::error::No feed could be fetched."
             exit 1
           fi
-      - name: Start the next run
-        if: ${{ !cancelled() && steps.guard.outputs.skip != 'true' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # After a failed run wait a while, so a broken run cannot restart itself in a tight loop.
-          if [ "${{ job.status }}" != "success" ]; then sleep 600; fi
-          gh api -X POST "repos/${{ github.repository }}/actions/workflows/news-relay.yml/dispatches" -f ref=main -F "inputs[chain]=true"
