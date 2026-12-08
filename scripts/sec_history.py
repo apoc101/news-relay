@@ -49,6 +49,32 @@ def wanted(form: str) -> bool:
     return form in EXACT or form.startswith(PREFIXES)
 
 
+def subject_guesses(form: str, ciks: set, accession: str, tickers: dict) -> dict:
+    """CIK -> 1 when that entity is probably the subject company of the filing, else 0.
+
+    Single-entity forms: always 1. Holder-about-subject forms (13D, 13G, third-party tender):
+    an accession number starts with the submitter's CIK, so when one entity submitted the filing
+    itself (as banks and big funds do for 13G), it is the holder and the other entity is the
+    subject. Otherwise (a filing agent submitted it) the one entity with a listed ticker is the
+    likely subject. A 14D-9 is filed by the subject company itself, so it skips the first rule.
+    """
+    if len(ciks) == 1 or not form.startswith(TWO_PARTY):
+        return {c: 1 for c in ciks}
+    try:
+        submitter = int(accession.split("-", 1)[0])
+    except ValueError:
+        submitter = None
+    others = [c for c in ciks if c != submitter]
+    if submitter in ciks and not form.startswith("SC 14D9"):
+        if len(others) == 1:
+            return {c: int(c == others[0]) for c in ciks}
+        # Several holders filed together: of the rest, the one listed entity is the subject.
+        listed = [c for c in others if c in tickers]
+        return {c: int(len(listed) == 1 and c == listed[0]) for c in ciks}
+    listed = [c for c in ciks if c in tickers]
+    return {c: int(len(listed) == 1 and c == listed[0]) for c in ciks}
+
+
 def get(url: str, tries: int = 4) -> bytes:
     for attempt in range(tries):
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Encoding": "gzip"})
@@ -136,16 +162,14 @@ def main() -> int:
             per_acc: dict = {}
             for r in rows:
                 per_acc.setdefault(r[4], set()).add(r[2])
+            guesses: dict = {}
             for filed, form, cik, company, acc in rows:
                 ciks = per_acc[acc]
                 tick = tickers.get(cik, [])
                 n = len(ciks)
-                if n == 1 or not form.startswith(TWO_PARTY):
-                    guess = 1
-                else:
-                    # The one entity with a listed ticker is most likely the subject company.
-                    listed = [c for c in ciks if c in tickers]
-                    guess = 1 if (tick and len(listed) == 1) else 0
+                if acc not in guesses:
+                    guesses[acc] = subject_guesses(form, ciks, acc, tickers)
+                guess = guesses[acc][cik]
                 year_rows.append((filed, form, cik, tick[0] if tick else "", " ".join(tick), company, acc, n, guess))
             manifest["quarters"][f"{year}Q{q}"] = {"rows": len(rows), "read_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
             print(f"{year} Q{q}: {len(rows)} rows", flush=True)
@@ -168,7 +192,7 @@ def main() -> int:
             "company": "entity name as of the filing",
             "accession": "filing id; https://www.sec.gov/Archives/edgar/data/<cik>/<accession>.txt",
             "n_entities": "entities listed under the same filing (13D/13G/tender: filer and subject)",
-            "subject_guess": "1 when this row is probably the subject company (always 1 for single-entity forms)",
+            "subject_guess": "1 when this row is probably the subject company (always 1 for single-entity forms); for 13D/13G/tender the entity that submitted the filing itself (accession prefix) counts as the holder",
         },
         "ticker_map_ciks": len(tickers),
     })
