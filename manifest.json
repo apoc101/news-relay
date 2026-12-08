@@ -1,0 +1,262 @@
+{
+ "columns": {
+  "accession": "filing id; https://www.sec.gov/Archives/edgar/data/<cik>/<accession>.txt",
+  "cik": "SEC company id of this entity",
+  "company": "entity name as of the filing",
+  "filed_date": "date the filing was made (EDGAR's filing date, New York)",
+  "form": "form type as filed (amendments end in /A)",
+  "n_entities": "entities listed under the same filing (13D/13G/tender: filer and subject)",
+  "subject_guess": "1 when this row is probably the subject company (always 1 for single-entity forms); for 13D/13G/tender the entity that submitted the filing itself (accession prefix) counts as the holder",
+  "ticker": "this CIK's ticker in SEC's CURRENT map; empty for delisted or renamed companies",
+  "tickers_all": "every current ticker for the CIK, space-separated"
+ },
+ "forms": [
+  "15-12B",
+  "15-12G",
+  "15-15D",
+  "15F-12B",
+  "15F-12G",
+  "25",
+  "25-NSE",
+  "25-NSE/A",
+  "8-K12B",
+  "8-K12G2",
+  "8-K12G3",
+  "EFFECT",
+  "F-1",
+  "F-1/A",
+  "F-1MEF",
+  "F-3",
+  "F-3/A",
+  "F-3ASR",
+  "F-3D",
+  "F-3DPOS",
+  "F-3MEF",
+  "F-4",
+  "F-4/A",
+  "RW",
+  "S-1",
+  "S-1/A",
+  "S-1MEF",
+  "S-3",
+  "S-3/A",
+  "S-3ASR",
+  "S-3D",
+  "S-3DPOS",
+  "S-3MEF",
+  "S-4",
+  "S-4/A",
+  "SC 13D",
+  "SC 13D/A",
+  "SC 13G",
+  "SC 13G/A",
+  "SC 14D9",
+  "SC 14D9/A",
+  "SC TO-I",
+  "SC TO-I/A",
+  "SC TO-T",
+  "SC TO-T/A",
+  "SCHEDULE 13D",
+  "SCHEDULE 13D/A",
+  "SCHEDULE 13G",
+  "SCHEDULE 13G/A",
+  "424B*"
+ ],
+ "generated_at": "2026-12-08T21:11:07Z",
+ "quarters": {
+  "2015Q1": {
+   "read_at": "2026-12-08T21:09:33Z",
+   "rows": 57572
+  },
+  "2015Q2": {
+   "read_at": "2026-12-08T21:09:34Z",
+   "rows": 27265
+  },
+  "2015Q3": {
+   "read_at": "2026-12-08T21:09:35Z",
+   "rows": 22505
+  },
+  "2015Q4": {
+   "read_at": "2026-12-08T21:09:36Z",
+   "rows": 24117
+  },
+  "2016Q1": {
+   "read_at": "2026-12-08T21:09:39Z",
+   "rows": 57272
+  },
+  "2016Q2": {
+   "read_at": "2026-12-08T21:09:40Z",
+   "rows": 22230
+  },
+  "2016Q3": {
+   "read_at": "2026-12-08T21:09:43Z",
+   "rows": 22111
+  },
+  "2016Q4": {
+   "read_at": "2026-12-08T21:09:43Z",
+   "rows": 21755
+  },
+  "2017Q1": {
+   "read_at": "2026-12-08T21:09:45Z",
+   "rows": 57462
+  },
+  "2017Q2": {
+   "read_at": "2026-12-08T21:09:47Z",
+   "rows": 28801
+  },
+  "2017Q3": {
+   "read_at": "2026-12-08T21:09:48Z",
+   "rows": 24767
+  },
+  "2017Q4": {
+   "read_at": "2026-12-08T21:09:50Z",
+   "rows": 25864
+  },
+  "2018Q1": {
+   "read_at": "2026-12-08T21:09:51Z",
+   "rows": 58151
+  },
+  "2018Q2": {
+   "read_at": "2026-12-08T21:09:52Z",
+   "rows": 25987
+  },
+  "2018Q3": {
+   "read_at": "2026-12-08T21:09:54Z",
+   "rows": 24353
+  },
+  "2018Q4": {
+   "read_at": "2026-12-08T21:09:55Z",
+   "rows": 23830
+  },
+  "2019Q1": {
+   "read_at": "2026-12-08T21:09:57Z",
+   "rows": 56187
+  },
+  "2019Q2": {
+   "read_at": "2026-12-08T21:10:00Z",
+   "rows": 26451
+  },
+  "2019Q3": {
+   "read_at": "2026-12-08T21:10:02Z",
+   "rows": 25268
+  },
+  "2019Q4": {
+   "read_at": "2026-12-08T21:10:03Z",
+   "rows": 27178
+  },
+  "2020Q1": {
+   "read_at": "2026-12-08T21:10:06Z",
+   "rows": 62632
+  },
+  "2020Q2": {
+   "read_at": "2026-12-08T21:10:08Z",
+   "rows": 31630
+  },
+  "2020Q3": {
+   "read_at": "2026-12-08T21:10:12Z",
+   "rows": 32385
+  },
+  "2020Q4": {
+   "read_at": "2026-12-08T21:10:16Z",
+   "rows": 33079
+  },
+  "2021Q1": {
+   "read_at": "2026-12-08T21:10:19Z",
+   "rows": 76844
+  },
+  "2021Q2": {
+   "read_at": "2026-12-08T21:10:21Z",
+   "rows": 40207
+  },
+  "2021Q3": {
+   "read_at": "2026-12-08T21:10:23Z",
+   "rows": 39728
+  },
+  "2021Q4": {
+   "read_at": "2026-12-08T21:10:25Z",
+   "rows": 39292
+  },
+  "2022Q1": {
+   "read_at": "2026-12-08T21:10:31Z",
+   "rows": 79196
+  },
+  "2022Q2": {
+   "read_at": "2026-12-08T21:10:32Z",
+   "rows": 39409
+  },
+  "2022Q3": {
+   "read_at": "2026-12-08T21:10:34Z",
+   "rows": 39915
+  },
+  "2022Q4": {
+   "read_at": "2026-12-08T21:10:35Z",
+   "rows": 37040
+  },
+  "2023Q1": {
+   "read_at": "2026-12-08T21:10:38Z",
+   "rows": 76727
+  },
+  "2023Q2": {
+   "read_at": "2026-12-08T21:10:42Z",
+   "rows": 40307
+  },
+  "2023Q3": {
+   "read_at": "2026-12-08T21:10:44Z",
+   "rows": 42234
+  },
+  "2023Q4": {
+   "read_at": "2026-12-08T21:10:45Z",
+   "rows": 42175
+  },
+  "2024Q1": {
+   "read_at": "2026-12-08T21:10:48Z",
+   "rows": 82946
+  },
+  "2024Q2": {
+   "read_at": "2026-12-08T21:10:49Z",
+   "rows": 49656
+  },
+  "2024Q3": {
+   "read_at": "2026-12-08T21:10:51Z",
+   "rows": 52005
+  },
+  "2024Q4": {
+   "read_at": "2026-12-08T21:10:52Z",
+   "rows": 67873
+  },
+  "2025Q1": {
+   "read_at": "2026-12-08T21:10:55Z",
+   "rows": 62889
+  },
+  "2025Q2": {
+   "read_at": "2026-12-08T21:10:56Z",
+   "rows": 60883
+  },
+  "2025Q3": {
+   "read_at": "2026-12-08T21:10:57Z",
+   "rows": 63773
+  },
+  "2025Q4": {
+   "read_at": "2026-12-08T21:10:58Z",
+   "rows": 67146
+  },
+  "2026Q1": {
+   "read_at": "2026-12-08T21:11:01Z",
+   "rows": 79925
+  },
+  "2026Q2": {
+   "read_at": "2026-12-08T21:11:03Z",
+   "rows": 76741
+  },
+  "2026Q3": {
+   "read_at": "2026-12-08T21:11:04Z",
+   "rows": 76616
+  },
+  "2026Q4": {
+   "read_at": "2026-12-08T21:11:05Z",
+   "rows": 57009
+  }
+ },
+ "source": "EDGAR full-index master files (https://www.sec.gov/Archives/edgar/full-index/)",
+ "ticker_map_ciks": 7952
+}
