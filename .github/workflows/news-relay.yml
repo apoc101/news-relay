@@ -5,7 +5,7 @@ name: News relay
 # source refuses Cloudflare's servers:
 #   stocktitan.xml   StockTitan's latest 100 releases (it asks for at most one request a minute)
 #   tradehalts.xml   Nasdaq's trade halt feed (it asks for at most one request a minute)
-#   borrow.txt, borrow-changes.txt   IBKR's shortable-stocks file (scripts/borrow.py), every run
+#   borrow.txt, borrow-changes.txt   IBKR's shortable-stocks file (scripts/borrow.py), about every 4 minutes
 # GlobeNewswire is not here: it refuses most GitHub runner addresses too (HTTP 403).
 #
 # Public repository, so its Actions minutes are free and do not use the account's included
@@ -80,16 +80,21 @@ jobs:
             }
             fetch stocktitan.xml "https://www.stocktitan.net/rss"
             fetch tradehalts.xml "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts"
-            # IBKR's shortable-stocks file (borrow fees and shares available), which it refreshes
-            # about every 15 minutes: read on every run (GitHub starts this 5-minute schedule only
-            # about once an hour in practice; the read takes a couple of seconds). The last copies
+            # IBKR's shortable-stocks file (borrow fees and shares available). The last copies
             # always carry over, read from the data branch itself (not raw.githubusercontent.com,
             # which can serve a cached older copy).
             git -c init.defaultBranch=data init -q "$RUNNER_TEMP/prev"
             if git -C "$RUNNER_TEMP/prev" fetch -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data 2>/dev/null; then
               for f in borrow.txt borrow-changes.txt; do git -C "$RUNNER_TEMP/prev" show "FETCH_HEAD:$f" > "$work/$f" 2>/dev/null || rm -f "$work/$f"; done
             fi
-            if timeout 120 python3 scripts/borrow.py "$work"; then ok=$((ok + 1)); else echo "::warning::IBKR borrow file not refreshed; the last copy stays"; fi
+            # IBKR refreshes its file about every 15 minutes, so it is read every other round (about every 4 minutes).
+            if [ $(( $(date +%s) - last_borrow )) -lt 230 ]; then
+              echo "borrow: read $(( $(date +%s) - last_borrow )) s ago; the last copy stays"
+            elif timeout 120 python3 scripts/borrow.py "$work"; then
+              ok=$((ok + 1)); last_borrow=$(date +%s)
+            else
+              echo "::warning::IBKR borrow file not refreshed; the last copy stays"
+            fi
             if [ "$ok" -eq 0 ]; then
               echo "::warning::No feed could be fetched this round."
               return 1
@@ -103,15 +108,18 @@ jobs:
             git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data:data )
           }
           # GitHub starts the schedule above late and skips most of it (three starts in 17 hours
-          # on Mon 7 Dec 2026), so one run keeps going instead: a round every 5 minutes in US
-          # trading hours (15 minutes otherwise) for about 50 minutes, then the last step starts
-          # the next run. The schedule only restarts the chain if it ever breaks.
+          # on Mon 7 Dec 2026), so one run keeps going instead: a round every 2 minutes in US
+          # trading hours, 04:00-20:00 New York (15 minutes otherwise), for about 50 minutes, then
+          # the last step starts the next run. The schedule only restarts the chain if it ever
+          # breaks. Both feeds ask for at most one request a minute, so 2 minutes stays polite.
+          # Minutes here cost nothing (public repository), so the faster round is free.
           end=$(( $(date +%s) + 3000 ))
           good=0
+          last_borrow=0
           while :; do
             if once; then good=$((good + 1)); fi
             dow=$(TZ=America/New_York date +%u); hour=$(TZ=America/New_York date +%-H)
-            if [ "$dow" -le 5 ] && [ "$hour" -ge 4 ] && [ "$hour" -lt 20 ]; then gap=300; else gap=900; fi
+            if [ "$dow" -le 5 ] && [ "$hour" -ge 4 ] && [ "$hour" -lt 20 ]; then gap=120; else gap=900; fi
             if [ $(( $(date +%s) + gap )) -gt "$end" ]; then break; fi
             sleep "$gap"
           done

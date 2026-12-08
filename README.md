@@ -1,7 +1,7 @@
 # news-relay
 
 Public relay for the Stock-Crawler. Some sources refuse Cloudflare's servers some of the time,
-so GitHub Actions keeps copies of their public feeds on the `data` branch, every 5 minutes in US
+so GitHub Actions keeps copies of their public feeds on the `data` branch, every 2 minutes in US
 trading hours and every 15 minutes otherwise. GitHub skips most scheduled starts, so each run
 keeps going for about 50 minutes and then starts the next one; the schedule only restarts it:
 
