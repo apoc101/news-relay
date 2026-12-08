@@ -1,0 +1,62 @@
+name: SEC form history
+
+# Filing-form history from 2015 (registrations, prospectuses, 13D/13G, tender offers, delistings)
+# for the research loop's backtests, from EDGAR's quarterly master index (scripts/sec_history.py).
+# Writes the `sec-history` branch: forms-YYYY.csv.gz, tickers.csv.gz, manifest.json. Public SEC
+# data in a public repository, so the runs cost no Actions allowance. The first run reads every
+# quarter since 2015; later runs re-read only the last two years (weekly, to add new filings).
+on:
+  schedule:
+    - cron: "23 7 * * 0" # Sundays 07:23 UTC
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Re-read every quarter since 2015"
+        type: boolean
+        default: false
+  push:
+    branches: [claude/project-thread-rm97xb]
+    paths: [scripts/sec_history.py, .github/workflows/sec-history.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sec-history
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Read the index and commit the files
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          FULL: ${{ inputs.full }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/sec-history"
+          mkdir -p "$out"
+          ( cd "$out"
+            git init -q -b sec-history
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            if git fetch -q --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.git" sec-history 2>/dev/null; then
+              git checkout -q FETCH_HEAD -- . || true
+            fi )
+          first=2015
+          if [ -f "$out/manifest.json" ] && [ "${FULL:-false}" != "true" ]; then first=$(( $(date -u +%Y) - 1 )); fi
+          echo "reading from $first"
+          python3 scripts/sec_history.py "$out" "$first"
+          ls -la "$out"
+          # One commit, force-pushed, so the branch never accumulates history.
+          ( cd "$out"
+            git add -A
+            git commit -q -m "SEC form history $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" HEAD:sec-history )
